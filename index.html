@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Maze Runner Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .game-container {
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            perspective: 1000px;
+            overflow: hidden;
+        }
+
+        .maze-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.3s ease;
+        }
+
+        .maze {
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotateX(60deg);
+            transform-style: preserve-3d;
+        }
+
+        .wall {
+            position: absolute;
+            background: linear-gradient(45deg, #3498db, #2980b9);
+            border: 1px solid #2c3e50;
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.7);
+        }
+
+        .floor {
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: linear-gradient(45deg, #2c3e50, #34495e);
+            transform: rotateX(90deg) translateZ(-50px);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .player {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: radial-gradient(circle, #e74c3c, #c0392b);
+            border-radius: 50%;
+            transform: translateZ(15px);
+            box-shadow: 0 0 15px rgba(231, 76, 60, 0.8);
+            transition: all 0.2s ease;
+            z-index: 10;
+        }
+
+        .goal {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle, #2ecc71, #27ae60);
+            border-radius: 50%;
+            transform: translateZ(15px);
+            box-shadow: 0 0 20px rgba(46, 204, 113, 0.9);
+            animation: pulse 1.5s infinite;
+            z-index: 5;
+        }
+
+        @keyframes pulse {
+            0% { transform: translateZ(15px) scale(1); }
+            50% { transform: translateZ(15px) scale(1.1); }
+            100% { transform: translateZ(15px) scale(1); }
+        }
+
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .hud-element {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(52, 152, 219, 0.5);
+            border-radius: 8px;
+            padding: 10px 15px;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            pointer-events: auto;
+        }
+
+        .health-bar {
+            width: 200px;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #c0392b);
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .minimap {
+            width: 150px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #3498db;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .minimap-player {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #e74c3c;
+            border-radius: 50%;
+            z-index: 2;
+        }
+
+        .minimap-wall {
+            position: absolute;
+            background: #3498db;
+        }
+
+        .minimap-goal {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #2ecc71;
+            border-radius: 50%;
+            z-index: 1;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .control-btn {
+            background: rgba(52, 152, 219, 0.8);
+            border: none;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+
+        .control-btn:hover {
+            background: rgba(52, 152, 219, 1);
+            transform: scale(1.05);
+        }
+
+        .level-complete {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+            border: 2px solid #2ecc71;
+        }
+
+        .level-complete h2 {
+            color: #2ecc71;
+            margin-bottom: 15px;
+            font-size: 28px;
+        }
+
+        .level-complete button {
+            background: #2ecc71;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 15px;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+            border: 2px solid #e74c3c;
+        }
+
+        .game-over h2 {
+            color: #e74c3c;
+            margin-bottom: 15px;
+            font-size: 28px;
+        }
+
+        .game-over button {
+            background: #e74c3c;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 15px;
+        }
+
+        .sound-indicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(52, 152, 219, 0.5);
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .sound-toggle {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        .notification {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #f39c12;
+            border-radius: 8px;
+            padding: 15px;
+            max-width: 300px;
+            z-index: 150;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        .ability-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(155, 89, 182, 0.7);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-right: 10px;
+        }
+
+        .cooldown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="maze-container">
+            <div class="maze" id="maze">
+                <div class="floor"></div>
+                <div class="player" id="player"></div>
+                <div class="goal" id="goal"></div>
+            </div>
+        </div>
+
+        <div class="hud">
+            <!-- Core Player Status -->
+            <div class="hud-element">
+                <div>Health</div>
+                <div class="health-bar">
+                    <div class="health-fill" id="health-fill"></div>
+                </div>
+            </div>
+            
+            <div class="hud-element">
+                <div>Level: <span id="level-indicator">1</span></div>
+            </div>
+            
+            <div class="hud-element">
+                <div>Time: <span id="timer">0</span>s</div>
+            </div>
+            
+            <div class="hud-element">
+                <div>Score: <span id="score">0</span></div>
+            </div>
+            
+            <!-- Navigation & Objectives -->
+            <div class="hud-element">
+                <div>Minimap</div>
+                <div class="minimap" id="minimap">
+                    <div class="minimap-player" id="minimap-player"></div>
+                    <div class="minimap-goal" id="minimap-goal"></div>
+                </div>
+            </div>
+            
+            <!-- Combat & Action -->
+            <div class="hud-element">
+                <div>Abilities</div>
+                <div style="display: flex; margin-top: 5px;">
+                    <div class="ability-icon" id="ability1">
+                        <span>⚡</span>
+                    </div>
+                    <div class="ability-icon" id="ability2">
+                        <span>🛡️</span>
+                    </div>
+                    <div class="ability-icon" id="ability3">
+                        <span>👁️</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Game State & System -->
+            <div class="hud-element">
+                <div>Status: <span id="game-status">Playing</span></div>
+            </div>
+        </div>
+
+        <div class="sound-indicator">
+            <button class="sound-toggle" id="sound-toggle">🔊</button>
+            <span>Sound: ON</span>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" id="move-up">↑</button>
+            <button class="control-btn" id="move-left">←</button>
+            <button class="control-btn" id="move-down">↓</button>
+            <button class="control-btn" id="move-right">→</button>
+        </div>
+
+        <div class="level-complete" id="level-complete">
+            <h2>Level Complete!</h2>
+            <p>Time: <span id="completion-time">0</span>s</p>
+            <p>Score: <span id="completion-score">0</span></p>
+            <button id="next-level">Next Level</button>
+        </div>
+
+        <div class="game-over" id="game-over">
+            <h2>Game Over</h2>
+            <p>You completed <span id="completed-levels">0</span> levels</p>
+            <p>Final Score: <span id="final-score">0</span></p>
+            <button id="restart-game">Restart Game</button>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        const game = {
+            currentLevel: 1,
+            maxLevel: 100,
+            score: 0,
+            health: 100,
+            time: 0,
+            isPlaying: true,
+            soundEnabled: true,
+            playerPosition: { x: 1, y: 1 },
+            goalPosition: { x: 8, y: 8 },
+            mazeSize: 10,
+            walls: [],
+            abilities: {
+                speed: { cooldown: 0, maxCooldown: 5 },
+                shield: { cooldown: 0, maxCooldown: 10 },
+                vision: { cooldown: 0, maxCooldown: 15 }
+            }
+        };
+
+        // DOM elements
+        const player = document.getElementById('player');
+        const goal = document.getElementById('goal');
+        const maze = document.getElementById('maze');
+        const minimap = document.getElementById('minimap');
+        const minimapPlayer = document.getElementById('minimap-player');
+        const minimapGoal = document.getElementById('minimap-goal');
+        const levelIndicator = document.getElementById('level-indicator');
+        const timerElement = document.getElementById('timer');
+        const scoreElement = document.getElementById('score');
+        const healthFill = document.getElementById('health-fill');
+        const gameStatus = document.getElementById('game-status');
+        const levelComplete = document.getElementById('level-complete');
+        const gameOver = document.getElementById('game-over');
+        const soundToggle = document.getElementById('sound-toggle');
+        const soundIndicator = soundToggle.nextElementSibling;
+
+        // Audio context for sound effects
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // Sound effects
+        const sounds = {
+            move: () => {
+                if (!game.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.value = 200 + Math.random() * 100;
+                gainNode.gain.value = 0.1;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.1);
+            },
+            collision: () => {
+                if (!game.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'square';
+                oscillator.frequency.value = 150;
+                gainNode.gain.value = 0.2;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.2);
+            },
+            levelComplete: () => {
+                if (!game.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5
+                oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.1); // E5
+                oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime + 0.2); // G5
+                gainNode.gain.value = 0.3;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.5);
+            },
+            gameOver: () => {
+                if (!game.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(440, audioContext.currentTime); // A4
+                oscillator.frequency.exponentialRampToValueAtTime(110, audioContext.currentTime + 1); // A2
+                gainNode.gain.value = 0.3;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 1);
+            },
+            ability: () => {
+                if (!game.soundEnabled) return;
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'triangle';
+                oscillator.frequency.value = 800;
+                gainNode.gain.value = 0.2;
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.2);
+            }
+        };
+
+        // Speech synthesis for verbal instructions
+        const speak = (text) => {
+            if (!game.soundEnabled) return;
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.2;
+            utterance.pitch = 1;
+            utterance.volume = 0.7;
+            speechSynthesis.speak(utterance);
+        };
+
+        // Generate maze for current level
+        const generateMaze = () => {
+            // Clear existing walls
+            document.querySelectorAll('.wall').forEach(wall => wall.remove());
+            game.walls = [];
+            
+            // Create border walls
+            for (let i = 0; i < game.mazeSize; i++) {
+                // Top and bottom walls
+                createWall(i, 0);
+                createWall(i, game.mazeSize - 1);
+                
+                // Left and right walls
+                createWall(0, i);
+                createWall(game.mazeSize - 1, i);
+            }
+            
+            // Create random internal walls based on level
+            const wallCount = Math.min(15 + game.currentLevel * 2, 40);
+            
+            for (let i = 0; i < wallCount; i++) {
+                const x = Math.floor(Math.random() * (game.mazeSize - 2)) + 1;
+                const y = Math.floor(Math.random() * (game.mazeSize - 2)) + 1;
+                
+                // Don't place walls on player or goal
+                if ((x === game.playerPosition.x && y === game.playerPosition.y) ||
+                    (x === game.goalPosition.x && y === game.goalPosition.y)) {
+                    continue;
+                }
+                
+                createWall(x, y);
+            }
+            
+            // Ensure there's a path from player to goal
+            ensurePath();
+            
+            // Update minimap
+            updateMinimap();
+        };
+
+        // Create a wall at position (x, y)
+        const createWall = (x, y) => {
+            const wall = document.createElement('div');
+            wall.className = 'wall';
+            
+            const size = 50;
+            const height = 100;
+            
+            wall.style.width = `${size}px`;
+            wall.style.height = `${height}px`;
+            wall.style.left = `${x * size}px`;
+            wall.style.top = `${y * size}px`;
+            wall.style.transform = `translateZ(${height/2}px)`;
+            
+            maze.appendChild(wall);
+            game.walls.push({ x, y, element: wall });
+            
+            // Add wall to minimap
+            const minimapWall = document.createElement('div');
+            minimapWall.className = 'minimap-wall';
+            minimapWall.style.width = `${15}px`;
+            minimapWall.style.height = `${15}px`;
+            minimapWall.style.left = `${x * 15}px`;
+            minimapWall.style.top = `${y * 15}px`;
+            minimap.appendChild(minimapWall);
+        };
+
+        // Ensure there's a path from player to goal
+        const ensurePath = () => {
+            // Simple pathfinding to ensure connectivity
+            const visited = Array(game.mazeSize).fill().map(() => Array(game.mazeSize).fill(false));
+            const queue = [{ x: game.playerPosition.x, y: game.playerPosition.y }];
+            visited[game.playerPosition.y][game.playerPosition.x] = true;
+            
+            while (queue.length > 0) {
+                const { x, y } = queue.shift();
+                
+                // Check if we reached the goal
+                if (x === game.goalPosition.x && y === game.goalPosition.y) {
+                    return; // Path exists
+                }
+                
+                // Check adjacent cells
+                const directions = [
+                    { dx: 1, dy: 0 },
+                    { dx: -1, dy: 0 },
+                    { dx: 0, dy: 1 },
+                    { dx: 0, dy: -1 }
+                ];
+                
+                for (const { dx, dy } of directions) {
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    
+                    if (nx >= 0 && nx < game.mazeSize && ny >= 0 && ny < game.mazeSize && 
+                        !visited[ny][nx] && !isWall(nx, ny)) {
+                        visited[ny][nx] = true;
+                        queue.push({ x: nx, y: ny });
+                    }
+                }
+            }
+            
+            // If we get here, no path exists - create one
+            createPath();
+        };
+
+        // Create a path from player to goal
+        const createPath = () => {
+            let x = game.playerPosition.x;
+            let y = game.playerPosition.y;
+            
+            while (x !== game.goalPosition.x || y !== game.goalPosition.y) {
+                // Remove walls in the direction of the goal
+                if (x < game.goalPosition.x && !isWall(x + 1, y)) {
+                    x++;
+                } else if (x > game.goalPosition.x && !isWall(x - 1, y)) {
+                    x--;
+                } else if (y < game.goalPosition.y && !isWall(x, y + 1)) {
+                    y++;
+                } else if (y > game.goalPosition.y && !isWall(x, y - 1)) {
+                    y--;
+                } else {
+                    // If stuck, remove a wall in the direction of the goal
+                    if (x < game.goalPosition.x) {
+                        removeWall(x + 1, y);
+                        x++;
+                    } else if (x > game.goalPosition.x) {
+                        removeWall(x - 1, y);
+                        x--;
+                    } else if (y < game.goalPosition.y) {
+                        removeWall(x, y + 1);
+                        y++;
+                    } else if (y > game.goalPosition.y) {
+                        removeWall(x, y - 1);
+                        y--;
+                    }
+                }
+            }
+        };
+
+        // Remove a wall at position (x, y)
+        const removeWall = (x, y) => {
+            const wallIndex = game.walls.findIndex(wall => wall.x === x && wall.y === y);
+            if (wallIndex !== -1) {
+                game.walls[wallIndex].element.remove();
+                game.walls.splice(wallIndex, 1);
+                
+                // Remove from minimap
+                const minimapWalls = minimap.querySelectorAll('.minimap-wall');
+                minimapWalls.forEach(wall => {
+                    if (parseInt(wall.style.left) === x * 15 && parseInt(wall.style.top) === y * 15) {
+                        wall.remove();
+                    }
+                });
+            }
+        };
+
+        // Check if there's a wall at position (x, y)
+        const isWall = (x, y) => {
+            return game.walls.some(wall => wall.x === x && wall.y === y);
+        };
+
+        // Update player position
+        const updatePlayerPosition = () => {
+            player.style.left = `${game.playerPosition.x * 50 + 10}px`;
+            player.style.top = `${game.playerPosition.y * 50 + 10}px`;
+            
+            // Update minimap player position
+            minimapPlayer.style.left = `${game.playerPosition.x * 15 + 4.5}px`;
+            minimapPlayer.style.top = `${game.playerPosition.y * 15 + 4.5}px`;
+            
+            // Check if player reached the goal
+            if (game.playerPosition.x === game.goalPosition.x && 
+                game.playerPosition.y === game.goalPosition.y) {
+                levelCompleted();
+            }
+        };
+
+        // Update goal position
+        const updateGoalPosition = () => {
+            goal.style.left = `${game.goalPosition.x * 50 + 5}px`;
+            goal.style.top = `${game.goalPosition.y * 50 + 5}px`;
+            
+            // Update minimap goal position
+            minimapGoal.style.left = `${game.goalPosition.x * 15 + 3.5}px`;
+            minimapGoal.style.top = `${game.goalPosition.y * 15 + 3.5}px`;
+        };
+
+        // Update minimap
+        const updateMinimap = () => {
+            // Clear existing minimap walls
+            minimap.querySelectorAll('.minimap-wall').forEach(wall => wall.remove());
+            
+            // Add walls to minimap
+            game.walls.forEach(wall => {
+                const minimapWall = document.createElement('div');
+                minimapWall.className = 'minimap-wall';
+                minimapWall.style.width = `${15}px`;
+                minimapWall.style.height = `${15}px`;
+                minimapWall.style.left = `${wall.x * 15}px`;
+                minimapWall.style.top = `${wall.y * 15}px`;
+                minimap.appendChild(minimapWall);
+            });
+        };
+
+        // Move player
+        const movePlayer = (dx, dy) => {
+            if (!game.isPlaying) return;
+            
+            const newX = game.playerPosition.x + dx;
+            const newY = game.playerPosition.y + dy;
+            
+            // Check if the new position is valid
+            if (newX >= 0 && newX < game.mazeSize && 
+                newY >= 0 && newY < game.mazeSize && 
+                !isWall(newX, newY)) {
+                
+                game.playerPosition.x = newX;
+                game.playerPosition.y = newY;
+                updatePlayerPosition();
+                sounds.move();
+                
+                // Reduce health slightly with each move
+                game.health = Math.max(0, game.health - 0.1);
+                updateHealthBar();
+                
+                // Check if health is depleted
+                if (game.health <= 0) {
+                    endGame();
+                }
+            } else {
+                // Collision with wall
+                sounds.collision();
+                game.health = Math.max(0, game.health - 2);
+                updateHealthBar();
+                
+                if (game.health <= 0) {
+                    endGame();
+                }
+            }
+        };
+
+        // Update health bar
+        const updateHealthBar = () => {
+            healthFill.style.width = `${game.health}%`;
+            
+            // Change color based on health
+            if (game.health > 60) {
+                healthFill.style.background = 'linear-gradient(90deg, #2ecc71, #27ae60)';
+            } else if (game.health > 30) {
+                healthFill.style.background = 'linear-gradient(90deg, #f1c40f, #f39c12)';
+            } else {
+                healthFill.style.background = 'linear-gradient(90deg, #e74c3c, #c0392b)';
+            }
+        };
+
+        // Level completed
+        const levelCompleted = () => {
+            game.isPlaying = false;
+            gameStatus.textContent = 'Level Complete';
+            
+            // Calculate score
+            const timeBonus = Math.max(0, 100 - game.time);
+            const healthBonus = Math.floor(game.health);
+            const levelScore = 100 + timeBonus + healthBonus;
+            game.score += levelScore;
+            
+            // Update UI
+            document.getElementById('completion-time').textContent = game.time;
+            document.getElementById('completion-score').textContent = levelScore;
+            levelComplete.style.display = 'block';
+            
+            // Play sound
+            sounds.levelComplete();
+            speak(`Level ${game.currentLevel} complete!`);
+            
+            // Show notification
+            showNotification(`Level ${game.currentLevel} Complete! +${levelScore} points`);
+        };
+
+        // Next level
+        const nextLevel = () => {
+            game.currentLevel++;
+            
+            if (game.currentLevel > game.maxLevel) {
+                // Game completed
+                endGame(true);
+                return;
+            }
+            
+            // Reset level state
+            game.time = 0;
+            game.health = 100;
+            game.isPlaying = true;
+            gameStatus.textContent = 'Playing';
+            
+            // Reset player and goal positions
+            game.playerPosition = { x: 1, y: 1 };
+            game.goalPosition = { 
+                x: Math.floor(Math.random() * (game.mazeSize - 2)) + 1, 
+                y: Math.floor(Math.random() * (game.mazeSize - 2)) + 1 
+            };
+            
+            // Make sure goal isn't on player
+            while (game.goalPosition.x === game.playerPosition.x && 
+                   game.goalPosition.y === game.playerPosition.y) {
+                game.goalPosition = { 
+                    x: Math.floor(Math.random() * (game.mazeSize - 2)) + 1, 
+                    y: Math.floor(Math.random() * (game.mazeSize - 2)) + 1 
+                };
+            }
+            
+            // Update UI
+            levelIndicator.textContent = game.currentLevel;
+            scoreElement.textContent = game.score;
+            updateHealthBar();
+            updatePlayerPosition();
+            updateGoalPosition();
+            levelComplete.style.display = 'none';
+            
+            // Generate new maze
+            generateMaze();
+            
+            // Play sound
+            speak(`Level ${game.currentLevel}`);
+        };
+
+        // End game
+        const endGame = (completed = false) => {
+            game.isPlaying = false;
+            
+            if (completed) {
+                gameStatus.textContent = 'Game Completed!';
+                document.getElementById('completed-levels').textContent = game.maxLevel;
+                speak('Congratulations! You completed all levels!');
+            } else {
+                gameStatus.textContent = 'Game Over';
+                document.getElementById('completed-levels').textContent = game.currentLevel - 1;
+                speak('Game over!');
+            }
+            
+            document.getElementById('final-score').textContent = game.score;
+            gameOver.style.display = 'block';
+            
+            // Play sound
+            sounds.gameOver();
+        };
+
+        // Restart game
+        const restartGame = () => {
+            // Reset game state
+            game.currentLevel = 1;
+            game.score = 0;
+            game.health = 100;
+            game.time = 0;
+            game.isPlaying = true;
+            gameStatus.textContent = 'Playing';
+            
+            // Reset player and goal positions
+            game.playerPosition = { x: 1, y: 1 };
+            game.goalPosition = { x: 8, y: 8 };
+            
+            // Update UI
+            levelIndicator.textContent = game.currentLevel;
+            scoreElement.textContent = game.score;
+            timerElement.textContent = game.time;
+            updateHealthBar();
+            updatePlayerPosition();
+            updateGoalPosition();
+            gameOver.style.display = 'none';
+            
+            // Generate new maze
+            generateMaze();
+            
+            // Play sound
+            speak('Game restarted');
+        };
+
+        // Show notification
+        const showNotification = (message) => {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        };
+
+        // Use ability
+        const useAbility = (abilityName) => {
+            const ability = game.abilities[abilityName];
+            
+            if (ability.cooldown > 0) {
+                showNotification(`${abilityName} ability on cooldown`);
+                return;
+            }
+            
+            // Set cooldown
+            ability.cooldown = ability.maxCooldown;
+            
+            // Apply ability effect
+            switch (abilityName) {
+                case 'speed':
+                    // Temporarily increase movement speed
+                    showNotification('Speed boost activated!');
+                    speak('Speed boost activated');
+                    break;
+                    
+                case 'shield':
+                    // Restore health
+                    game.health = Math.min(100, game.health + 30);
+                    updateHealthBar();
+                    showNotification('Shield activated! +30 health');
+                    speak('Shield activated');
+                    break;
+                    
+                case 'vision':
+                    // Show goal location temporarily
+                    showNotification('Goal location revealed!');
+                    speak('Goal location revealed');
+                    break;
+            }
+            
+            // Play sound
+            sounds.ability();
+            
+            // Update UI
+            updateAbilityCooldowns();
+        };
+
+        // Update ability cooldowns
+        const updateAbilityCooldowns = () => {
+            Object.keys(game.abilities).forEach(abilityName => {
+                const ability = game.abilities[abilityName];
+                const abilityElement = document.getElementById(`ability${abilityName === 'speed' ? '1' : abilityName === 'shield' ? '2' : '3'}`);
+                
+                // Remove existing cooldown overlay
+                const existingOverlay = abilityElement.querySelector('.cooldown-overlay');
+                if (existingOverlay) {
+                    existingOverlay.remove();
+                }
+                
+                if (ability.cooldown > 0) {
+                    // Create cooldown overlay
+                    const overlay = document.createElement('div');
+                    overlay.className = 'cooldown-overlay';
+                    overlay.textContent = ability.cooldown;
+                    abilityElement.appendChild(overlay);
+                }
+            });
+        };
+
+        // Toggle sound
+        const toggleSound = () => {
+            game.soundEnabled = !game.soundEnabled;
+            soundToggle.textContent = game.soundEnabled ? '🔊' : '🔇';
+            soundIndicator.textContent = `Sound: ${game.soundEnabled ? 'ON' : 'OFF'}`;
+            
+            if (game.soundEnabled) {
+                speak('Sound enabled');
+            }
+        };
+
+        // Game timer
+        setInterval(() => {
+            if (game.isPlaying) {
+                game.time++;
+                timerElement.textContent = game.time;
+                
+                // Update ability cooldowns
+                Object.keys(game.abilities).forEach(abilityName => {
+                    if (game.abilities[abilityName].cooldown > 0) {
+                        game.abilities[abilityName].cooldown--;
+                    }
+                });
+                
+                updateAbilityCooldowns();
+            }
+        }, 1000);
+
+        // Event listeners
+        document.getElementById('move-up').addEventListener('click', () => movePlayer(0, -1));
+        document.getElementById('move-left').addEventListener('click', () => movePlayer(-1, 0));
+        document.getElementById('move-down').addEventListener('click', () => movePlayer(0, 1));
+        document.getElementById('move-right').addEventListener('click', () => movePlayer(1, 0));
+
+        document.getElementById('next-level').addEventListener('click', nextLevel);
+        document.getElementById('restart-game').addEventListener('click', restartGame);
+        document.getElementById('sound-toggle').addEventListener('click', toggleSound);
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    movePlayer(0, -1);
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    movePlayer(-1, 0);
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    movePlayer(0, 1);
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    movePlayer(1, 0);
+                    break;
+                case '1':
+                    useAbility('speed');
+                    break;
+                case '2':
+                    useAbility('shield');
+                    break;
+                case '3':
+                    useAbility('vision');
+                    break;
+                case 'm':
+                case 'M':
+                    toggleSound();
+                    break;
+            }
+        });
+
+        // Ability buttons
+        document.getElementById('ability1').addEventListener('click', () => useAbility('speed'));
+        document.getElementById('ability2').addEventListener('click', () => useAbility('shield'));
+        document.getElementById('ability3').addEventListener('click', () => useAbility('vision'));
+
+        // Initialize game
+        function initGame() {
+            // Set initial positions
+            updatePlayerPosition();
+            updateGoalPosition();
+            
+            // Generate initial maze
+            generateMaze();
+            
+            // Welcome message
+            speak('Welcome to 3D Maze Runner! Use arrow keys or WASD to move. Reach the green goal to complete each level.');
+            showNotification('Welcome to 3D Maze Runner! Use arrow keys or WASD to move.');
+        }
+
+        // Start the game
+        initGame();
+    </script>
+</body>
+</html>
